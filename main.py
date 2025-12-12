@@ -48,11 +48,9 @@ async def on_shutdown():
 async def switch_model_handler(message: types.Message, model_name: str, model_alias: str):
     user_id = message.from_user.id
     await get_or_create_user(user_id)
-    
     await set_user_model(user_id, model_name)
-    
     await message.answer(
-        f"✅ Модель успешно переключена на **{model_alias}**.\n"
+        f"Модель успешно переключена на **{model_alias}**.\n"
         "Ваша история для этой модели сохранена отдельно."
     )
     logging.info(f"User {user_id} switched model to {model_alias}")
@@ -69,7 +67,6 @@ async def gpt_handler(message: types.Message):
 async def start_handler(message: types.Message):
     user_id = message.from_user.id
     user = await get_or_create_user(user_id) 
-    
     await message.answer(
         f"Привет, {message.from_user.full_name}! Я бот с ИИ.\n"
         f"Текущая модель: **{user.current_model.split('/')[1].split(':')[0]}**.\n"
@@ -81,14 +78,11 @@ async def start_handler(message: types.Message):
 async def buy_access_handler(message: types.Message):
     user_id = message.from_user.id
     await get_or_create_user(user_id)
-    
     if await check_access_db(user_id):
         await message.answer("У вас уже есть активная подписка! Начинайте общение.")
         logging.info(f"User {user_id} tried to buy but already has access.")
         return
-
     prices = [LabeledPrice(label=PRODUCT_TITLE, amount=PRICE_STARS)]
-
     try:
         await bot.send_invoice(
             chat_id=user_id,
@@ -114,12 +108,10 @@ async def pre_checkout_query_handler(pre_checkout_query: PreCheckoutQuery):
 @dp.message(F.successful_payment)
 async def successful_payment_handler(message: Message):
     user_id = message.from_user.id
-    payment: SuccessfulPayment = message.successful_payment
-    
+    payment: SuccessfulPayment = message.successful_payment 
     await grant_access_db(user_id)
-    
     await message.answer(
-        "🎉 Спасибо за покупку! Доступ к ИИ активирован.\nМожете начинать общение или выбрать модель: /llama или /gpt."
+        "Спасибо за покупку! Доступ к ИИ активирован.\nМожете начинать общение или выбрать модель: /llama или /gpt."
     )
     logging.info(f"Payment successful for user {user_id}. Amount: {payment.total_amount} {payment.currency}. Access granted in DB.")
 
@@ -127,33 +119,24 @@ async def successful_payment_handler(message: Message):
 async def chat_handler(message: types.Message):
     user_id = message.from_user.id
     user_text = message.text
-
     user = await get_or_create_user(user_id)
     current_model = user.current_model
-    
     if not await check_access_db(user_id):
         await message.answer(f"Для общения с ИИ нужна подписка. Используйте команду /buy для покупки ({PRICE_STARS} {CURRENCY}).")
         logging.warning(f"User {user_id} denied AI access: no subscription.")
         return
-
     history = await get_history_by_model(user_id, current_model, limit=5)
-    
     messages_for_api = history + [{"role": "user", "content": user_text}]
-    
     logging.info(f"User {user_id} querying {current_model}: '{user_text[:30]}...'")
-    
     ai_resp = await get_ai_response(messages_for_api, current_model, session)
-    
     await add_message_db(user_id, current_model, "user", user_text)
     await add_message_db(user_id, current_model, "assistant", ai_resp)
-    
     await message.answer(ai_resp)
     logging.info(f"AI response from {current_model} sent to user {user_id}. Length: {len(ai_resp)} chars.")
 
 async def main():
     dp.startup.register(on_startup)
-    dp.shutdown.register(on_shutdown)
-    
+    dp.shutdown.register(on_shutdown) 
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
